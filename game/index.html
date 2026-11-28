@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rimfall Isle — a block sandbox that is falling apart</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --ink: #f4efe4;
+    --dim: #b9b2c8;
+    --gold: #ffd45e;
+    --teal: #59c9bb;
+    --panel: rgba(16, 18, 36, 0.72);
+    --edge: rgba(255, 255, 255, 0.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f1c; color: var(--ink); }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #game {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; display: block; background: #0b0f1c; cursor: crosshair;
+  }
+
+  /* overlay shell */
+  .overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 32px; background: radial-gradient(ellipse at 30% 20%, rgba(30, 38, 74, 0.35), rgba(7, 9, 20, 0.82));
+    backdrop-filter: blur(1.5px);
+  }
+  .overlay[hidden] { display: none; }
+  .card {
+    width: min(760px, 100%);
+    display: flex; flex-direction: column; gap: 18px;
+    padding: 30px 34px;
+    background: linear-gradient(160deg, rgba(26, 30, 58, 0.94), rgba(13, 16, 33, 0.96));
+    border: 1px solid var(--edge);
+    border-radius: 18px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .eyebrow { font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--teal); }
+  h1 { margin: 0; font-size: 58px; line-height: 0.98; letter-spacing: -0.02em; }
+  h1 span { color: var(--gold); }
+  h2 { margin: 0; font-size: 34px; letter-spacing: -0.01em; }
+  .tagline { margin: 0; color: var(--dim); font-size: 17px; line-height: 1.45; max-width: 62ch; }
+  .tagline b { color: var(--ink); font-weight: 600; }
+
+  .howto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 22px; }
+  .howto div { display: flex; gap: 9px; align-items: baseline; font-size: 14px; color: var(--dim); line-height: 1.4; }
+  .howto i { font-style: normal; color: var(--gold); flex: 0 0 auto; }
+  .keys { display: flex; flex-wrap: wrap; gap: 8px; }
+  .keys span {
+    font-size: 12.5px; color: var(--dim); padding: 5px 10px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  .keys kbd {
+    font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.1);
+    border-radius: 5px; padding: 1px 5px; margin-right: 3px;
+  }
+  .row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .row.between { justify-content: space-between; }
+  button {
+    font: inherit; font-size: 16px; font-weight: 600; color: #10131f; cursor: pointer;
+    border: 0; border-radius: 10px; padding: 13px 26px;
+    background: linear-gradient(180deg, #ffe08a, #f0b64a);
+    box-shadow: 0 4px 0 #a97a26, 0 12px 26px rgba(240, 182, 74, 0.28);
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+  }
+  button:hover { transform: translateY(-1px); }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 #a97a26; }
+  button.ghost {
+    background: rgba(255, 255, 255, 0.08); color: var(--ink);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  }
+  button.ghost:active { transform: translateY(1px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+  .hint { color: var(--dim); font-size: 13px; }
+  .seedline { color: rgba(185, 178, 200, 0.7); font-size: 12px; letter-spacing: 0.06em; }
+  .stats { color: var(--dim); font-size: 15px; line-height: 1.5; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud[hidden] { display: none; }
+  .topbar {
+    position: absolute; top: 14px; left: 14px; right: 14px;
+    display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap;
+  }
+  .panel {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 12px;
+    padding: 9px 14px; backdrop-filter: blur(6px);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25);
+  }
+  .hud-label { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+  #sun-icons { display: flex; gap: 3px; font-size: 15px; }
+  .sun { color: rgba(255, 255, 255, 0.16); text-shadow: none; }
+  .sun.on { color: var(--gold); text-shadow: 0 0 10px rgba(255, 212, 94, 0.7); }
+  #sun-count { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar { width: 150px; height: 9px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  #integrity-bar { height: 100%; width: 100%; border-radius: 5px; background: linear-gradient(90deg, #57c78a, #9fe08a); transition: width 0.25s ease; }
+  #integrity-val { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+  .clock { margin-left: auto; }
+  .countdown { font-size: 20px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+  #toast {
+    position: absolute; top: 76px; left: 50%; transform: translate(-50%, -6px);
+    padding: 9px 18px; border-radius: 999px; font-size: 14px; font-weight: 500;
+    background: rgba(12, 15, 30, 0.82); border: 1px solid rgba(255, 212, 94, 0.28);
+    color: #ffe9af; opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease;
+    white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .bottom {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+    display: flex; align-items: flex-end; gap: 10px;
+  }
+  #hotbar {
+    display: flex; gap: 8px; pointer-events: auto;
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 14px;
+    padding: 8px; backdrop-filter: blur(6px);
+  }
+  .slot {
+    position: relative; width: 84px; padding: 8px 10px 7px; border-radius: 9px;
+    background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: pointer; display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+  }
+  .slot.selected { border-color: var(--gold); background: rgba(255, 212, 94, 0.12); box-shadow: 0 0 0 1px rgba(255, 212, 94, 0.35) inset; }
+  .slot .swatch { width: 100%; height: 8px; border-radius: 3px; display: block; }
+  .slot .label { font-size: 12px; color: var(--ink); }
+  .slot .key { position: absolute; top: 6px; right: 8px; font-size: 10px; color: var(--dim); }
+  .slot .count { position: absolute; bottom: 6px; right: 8px; font-size: 12px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+  #mute-btn {
+    pointer-events: auto; font-size: 12px; font-weight: 600; padding: 9px 12px; border-radius: 10px;
+    background: var(--panel); color: var(--dim); border: 1px solid var(--edge); box-shadow: none;
+  }
+  #mute-btn:active { transform: translateY(1px); box-shadow: none; }
+
+  @media (max-width: 760px) {
+    h1 { font-size: 40px; }
+    .howto { grid-template-columns: 1fr; }
+    .slot { width: 70px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720" aria-label="Rimfall Isle: mine and build on a floating island whose rim keeps crumbling away"></canvas>
+
+<div id="hud" hidden>
+  <div class="topbar">
+    <div class="panel"><span class="hud-label">Sunstones</span><div id="sun-icons"></div><span id="sun-count">0 / 6</span></div>
+    <div class="panel"><span class="hud-label">Isle integrity</span><div class="bar"><div id="integrity-bar"></div></div><span id="integrity-val">100%</span></div>
+    <div class="panel clock"><span class="hud-label" id="crumble-label">rim holds</span><span class="countdown" id="crumble-in">—</span></div>
+  </div>
+  <div id="toast"></div>
+  <div class="bottom">
+    <div id="hotbar"></div>
+    <button id="mute-btn">Sound on</button>
+  </div>
+</div>
+
+<div id="overlay-title" class="overlay" hidden>
+  <div class="card">
+    <div class="eyebrow">A block sandbox with a short fuse</div>
+    <h1>Rimfall <span>Isle</span></h1>
+    <p class="tagline">You wake on a rock above the clouds. Six <b>sunstones</b> are buried inside it. The rim is already breaking away — every ring that falls makes the island smaller, and the breaks come <b>faster</b> as the clock runs.</p>
+    <div class="howto">
+      <div><i>◆</i> Dig out all 6 sunstones to win.</div>
+      <div><i>◆</i> Left click mines, right click places.</div>
+      <div><i>◆</i> Plant seeds to grow fresh island blocks.</div>
+      <div><i>◆</i> Fall off, or lose the isle, and it's over.</div>
+    </div>
+    <div class="keys">
+      <span><kbd>A</kbd><kbd>D</kbd> move</span>
+      <span><kbd>Space</kbd> jump</span>
+      <span><kbd>1</kbd>–<kbd>4</kbd> / wheel select</span>
+      <span><kbd>P</kbd> pause</span>
+      <span><kbd>R</kbd> restart</span>
+      <span><kbd>M</kbd> sound</span>
+    </div>
+    <div class="row between">
+      <button id="btn-start">Drop onto the isle</button>
+      <span class="hint">or press <kbd>Space</kbd></span>
+    </div>
+    <div class="seedline">isle seed <span id="seed-show">7</span> · flat-colour art and synthesized sound, all drawn and played in code</div>
+  </div>
+</div>
+
+<div id="overlay-pause" class="overlay" hidden>
+  <div class="card">
+    <div class="eyebrow">Held</div>
+    <h2>Paused</h2>
+    <p class="stats">The rim waits while you breathe. It will not wait long.</p>
+    <div class="row">
+      <button id="btn-resume">Resume</button>
+      <button id="btn-restart-pause" class="ghost">Restart isle</button>
+    </div>
+    <div class="seedline">P or Esc resumes · R restarts</div>
+  </div>
+</div>
+
+<div id="overlay-win" class="overlay" hidden>
+  <div class="card">
+    <div class="eyebrow">Goal complete</div>
+    <h2>Isle Secured</h2>
+    <p class="stats" id="win-stats"></p>
+    <div class="row">
+      <button id="btn-retry-win">Play again</button>
+      <span class="hint">or press <kbd>R</kbd></span>
+    </div>
+  </div>
+</div>
+
+<div id="overlay-lose" class="overlay" hidden>
+  <div class="card">
+    <div class="eyebrow">Run over</div>
+    <h2>The Isle Let Go</h2>
+    <p class="stats" id="lose-reason"></p>
+    <p class="stats" id="lose-stats"></p>
+    <div class="row">
+      <button id="btn-retry-lose">Try a new isle</button>
+      <span class="hint">or press <kbd>R</kbd></span>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
